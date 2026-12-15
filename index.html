@@ -235,7 +235,7 @@ async function boot(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.me?.actif)loadShifts(S.range[0],S.range[1]).then(render).catch(()=>{})});
 
 /* ---------- navigation ---------- */
-const TABS={directeur:[['jour','Aujourd’hui'],['ecoles','Écoles'],['equipe','Animateurs'],['planning','Planning'],['paie','Paie'],['docs','Documents'],['tutos','Tutos & procédures'],['astreinte','Astreinte'],['compte','Mon compte']],
+const TABS={directeur:[['jour','Aujourd’hui'],['ecoles','Écoles'],['equipe','Animateurs'],['planning','Planning'],['paie','Heures'],['docs','Documents'],['tutos','Tutos & procédures'],['astreinte','Astreinte'],['compte','Mon compte']],
 animateur:[['jour','Aujourd’hui'],['planning','Mon planning'],['ecoles','Mes écoles'],['tutos','Tutos'],['procedures','Procédures'],['astreinte','Astreinte'],['compte','Mon compte']]};
 function drawNav(){
   const t=TABS[view];if(!t.some(x=>x[0]===tab))tab='jour';
@@ -310,9 +310,7 @@ equipe(){
   <div class="note">Tes animateurs s’inscrivent eux-mêmes sur cette adresse avec « Créer mon compte », puis tu les valides ici. Tu peux aussi créer leur compte toi-même et leur donner un mot de passe provisoire.</div>
   ${w.length?`<div class="sec" style="margin-top:0"><h3>En attente de validation (${w.length})</h3><div class="card">${w.map(p=>`<div class="row"><div><b>${esc(fullName(p))}</b><br><span class="mut">${esc(p.email||'')}${p.tel?' · '+esc(p.tel):''}</span></div><div class="acts"><button class="pri" data-act="approve" data-id="${esc(p.id)}">Valider</button><button class="dan" data-act="delAccount" data-id="${esc(p.id)}">Refuser</button></div></div>`).join('')}</div></div>`:''}
   <div class="sec">${!list.length?`<div class="empty">Aucun animateur validé pour l’instant.</div>`:`<div class="grid">${list.map(a=>`<div class="card"><h3>${esc(fullName(a))}</h3>
-  <div>${a.tel?`<a href="${esc(telHref(a.tel))}">${esc(a.tel)}</a>`:''}${a.email?'<br>'+esc(a.email):''}</div>${a.diplome?`<div class="mut">${esc(a.diplome)}</div>`:''}
-  <div class="mut">Taux horaire : ${a.taux!=null?euro(Number(a.taux)):'non renseigné'}</div>
-  <div style="margin-top:8px">${(a.school_ids||[]).map(i=>`<span class="badge" style="margin:0 4px 4px 0">${esc(school(i)?.nom||'École supprimée')}</span>`).join('')}</div>
+  <div>${a.tel?`<a href="${esc(telHref(a.tel))}">${esc(a.tel)}</a>`:''}${a.email?'<br>'+esc(a.email):''}</div>${a.diplome?`<div class="mut">${esc(a.diplome)}</div>`:''}  <div style="margin-top:8px">${(a.school_ids||[]).map(i=>`<span class="badge" style="margin:0 4px 4px 0">${esc(school(i)?.nom||'École supprimée')}</span>`).join('')}</div>
   <div class="acts" style="margin-top:12px"><button class="ghost" data-act="editAnim" data-id="${esc(a.id)}">Modifier</button><button class="ghost" data-act="resetPwd" data-id="${esc(a.id)}">Nouveau mot de passe</button><button class="ghost" data-act="suspend" data-id="${esc(a.id)}">Suspendre</button></div></div>`).join('')}</div>`}</div>`;
 },
 planning(){
@@ -326,13 +324,14 @@ planning(){
 paie(){
   const m0=month+'-01',m1=ymd(new Date(pd(m0).getFullYear(),pd(m0).getMonth()+1,0));ensure(m0,m1);
   const ms=shifts().filter(s=>s.date>=m0&&s.date<=m1);
-  const rows=[...new Set(ms.map(s=>s.animator_id))].map(id=>{const a=anim(id),l=ms.filter(s=>s.animator_id===id);const p=l.filter(s=>s.status==='present');const m=p.reduce((t,s)=>t+mins(s.debut,s.fin),0);return {a,l,p,abs:l.filter(s=>s.status==='absent').length,ctrl:p.filter(s=>s.controle).length,h:m/60,mt:(m/60)*(Number(a?.taux)||0)}}).sort((x,y)=>fullName(x.a).localeCompare(fullName(y.a)));
-  const tot=rows.reduce((t,r)=>t+r.mt,0),th=rows.reduce((t,r)=>t+r.h,0);
+  const fh=h=>h.toLocaleString('fr-FR',{maximumFractionDigits:2})+' h';
+  const rows=[...new Set(ms.map(s=>s.animator_id))].map(id=>{const a=anim(id),l=ms.filter(s=>s.animator_id===id);const p=l.filter(s=>s.status==='present');const c=p.filter(s=>s.controle);return {a,l,p,abs:l.filter(s=>s.status==='absent').length,ctrl:c.length,h:p.reduce((t,s)=>t+mins(s.debut,s.fin),0)/60,hc:c.reduce((t,s)=>t+mins(s.debut,s.fin),0)/60}}).sort((x,y)=>fullName(x.a).localeCompare(fullName(y.a)));
+  const th=rows.reduce((t,r)=>t+r.h,0),tp=rows.reduce((t,r)=>t+r.p.length,0);
   const lab=pd(m0).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
-  return `<div class="bar"><h2>Paie · ${esc(lab)}</h2><div class="acts"><input type="month" id="monthPick" value="${month}" style="min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 10px;background:#fff"><button class="pri" data-act="csv">Exporter (Excel)</button></div></div>
-  <div class="kpis"><div class="kpi"><span class="mut">Heures validées</span><b>${th.toLocaleString('fr-FR',{maximumFractionDigits:2})}</b></div><div class="kpi hot"><span class="mut">Montant estimé</span><b>${euro(tot)}</b></div><div class="kpi"><span class="mut">Animateurs concernés</span><b>${rows.length}</b></div></div>
-  <p class="mut">Seules les présences validées (Oui de l’animateur ou validation du directeur) comptent. Montant = heures × taux horaire de la fiche animateur, à vérifier avant de déclarer sur le CEA.</p>
-  ${!rows.length?`<div class="empty">Aucune séance ce mois-ci.</div>`:`<table class="stack"><thead><tr><th>Animateur</th><th class="n">Prévues</th><th class="n">Présences</th><th class="n">Contrôlées</th><th class="n">Absences</th><th class="n">Heures</th><th class="n">Montant</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(fullName(r.a))}</b></td><td class="n">${r.l.length}</td><td class="n">${r.p.length}</td><td class="n">${r.ctrl}</td><td class="n">${r.abs}</td><td class="n">${r.h.toLocaleString('fr-FR',{maximumFractionDigits:2})}</td><td class="n">${r.a?.taux!=null?euro(r.mt):'taux ?'}</td></tr>`).join('')}</tbody></table>
+  return `<div class="bar"><h2>Heures validées · ${esc(lab)}</h2><div class="acts"><input type="month" id="monthPick" value="${month}" style="min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 10px;background:#fff"><button class="pri" data-act="csv">Exporter (Excel)</button></div></div>
+  <div class="kpis"><div class="kpi hot"><span class="mut">Heures validées</span><b>${fh(th)}</b></div><div class="kpi"><span class="mut">Séances validées</span><b>${tp}</b></div><div class="kpi"><span class="mut">Animateurs concernés</span><b>${rows.length}</b></div></div>
+  <p class="mut">Seules les présences validées comptent (le OUI de l’animateur ou ta validation). La durée est celle prévue au planning.</p>
+  ${!rows.length?`<div class="empty">Aucune séance ce mois-ci.</div>`:`<table class="stack"><thead><tr><th>Animateur</th><th class="n">Prévues</th><th class="n">Présences</th><th class="n">Absences</th><th class="n">Heures validées</th><th class="n">Dont contrôlées</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(fullName(r.a))}</b></td><td class="n">${r.l.length}</td><td class="n">${r.p.length}</td><td class="n">${r.abs}</td><td class="n"><b>${fh(r.h)}</b></td><td class="n">${fh(r.hc)}</td></tr>`).join('')}</tbody></table>
   <div class="sec"><h3>Détail par animateur</h3>${rows.map(r=>`<details class="acc"><summary><span>${esc(fullName(r.a))}</span><span class="mut">${r.p.length} présence(s)</span></summary><div class="body" style="white-space:normal">${r.l.sort(byTime).map(s=>`<div class="row"><span>${esc(frShort(s.date))} · ${esc(school(s.school_id)?.nom||'')} · ${hh(s.debut)}–${hh(s.fin)}</span>${badge(s)}</div>`).join('')}</div></details>`).join('')}</div>`}`;
 },
 docs(){
@@ -410,7 +409,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.con
 
 const nul=o=>{const r={};for(const k in o){const v=o[k];if(v instanceof File||v===null)continue;r[k]=v===''?null:v}return r};
 const SCHOOL_F=[{k:'nom',l:'Nom de l’école',req:1},{k:'adresse',l:'Adresse'},{k:'directeur',l:'Directeur ou directrice (nom)'},[{k:'tel',l:'Téléphone',t:'tel'},{k:'email',l:'E-mail',t:'email'}],{k:'horaires',l:'Horaires d’intervention'},{k:'notes',l:'Notes (accès, code portail, référent…)',t:'textarea'}];
-const animF=()=>[[{k:'prenom',l:'Prénom',req:1},{k:'nom',l:'Nom',req:1}],{k:'tel',l:'Téléphone',t:'tel'},[{k:'diplome',l:'Diplôme (BAFA, BPJEPS…)'},{k:'taux',l:'Taux horaire brut (€)',t:'number'}],{k:'school_ids',l:'Écoles où il/elle est positionné(e)',t:'checks',o:S.schools.map(s=>[s.id,s.nom])}];
+const animF=()=>[[{k:'prenom',l:'Prénom',req:1},{k:'nom',l:'Nom',req:1}],{k:'tel',l:'Téléphone',t:'tel'},{k:'diplome',l:'Diplôme (BAFA, BPJEPS…)'},{k:'school_ids',l:'Écoles où il/elle est positionné(e)',t:'checks',o:S.schools.map(s=>[s.id,s.nom])}];
 const TUTO_F=[{k:'cat',l:'Rubrique',t:'select',req:1,o:Object.entries(CATS)},{k:'titre',l:'Titre',req:1},{k:'texte',l:'Contenu',t:'textarea'},{k:'ordre',l:'Ordre d’affichage (1 = en premier)',t:'number'}];
 async function fn(body,m){const{data,error}=await sb.functions.invoke('compte',{body});let msg=data?.error;if(error&&!msg){try{msg=(await error.context.json()).error}catch(x){msg='Service indisponible'}}if(msg){toast(m+' : '+msg);return null}return data}
 async function refreshProfiles(){S.profiles=await q(sb.from('profiles').select('*').order('prenom'))}
@@ -429,7 +428,7 @@ newAccount(){openForm('Créer un compte animateur',[[{k:'prenom',l:'Prénom',req
 async approve(id){await q(sb.from('profiles').update({actif:true}).eq('id',id),'Validation');await refreshProfiles();render();toast('Compte validé')},
 async suspend(id,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer';return}await q(sb.from('profiles').update({actif:false}).eq('id',id),'Suspension');await refreshProfiles();render();toast('Compte suspendu (il repasse en attente)')},
 async delAccount(id,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer le refus';return}if(await fn({action:'supprimer',user_id:id},'Suppression')){await refreshProfiles();render();toast('Compte supprimé')}},
-editAnim(id){const a=anim(id);openForm('Modifier l’animateur',animF(),a,async o=>{const p=nul(o);p.school_ids=o.school_ids||[];p.taux=o.taux===''?null:Number(o.taux);await q(sb.from('profiles').update(p).eq('id',id),'Modification');await refreshProfiles();toast('Fiche mise à jour')},async()=>{if(!await fn({action:'supprimer',user_id:id},'Suppression'))return false;await refreshProfiles();for(const[k,v]of S.shifts)if(v.animator_id===id)S.shifts.delete(k);toast('Animateur et ses séances supprimés')})},
+editAnim(id){const a=anim(id);openForm('Modifier l’animateur',animF(),a,async o=>{const p=nul(o);p.school_ids=o.school_ids||[];await q(sb.from('profiles').update(p).eq('id',id),'Modification');await refreshProfiles();toast('Fiche mise à jour')},async()=>{if(!await fn({action:'supprimer',user_id:id},'Suppression'))return false;await refreshProfiles();for(const[k,v]of S.shifts)if(v.animator_id===id)S.shifts.delete(k);toast('Animateur et ses séances supprimés')})},
 resetPwd(id){openForm('Nouveau mot de passe pour '+fullName(anim(id)),[{k:'password',l:'Mot de passe provisoire (8 caractères minimum)',req:1,min:8}],{},async o=>{if(!await fn({action:'motdepasse',user_id:id,password:o.password},'Changement'))return false;toast('Mot de passe changé : transmets-le à l’animateur')})},
 newShifts(){
   const team=animators();if(!team.length||!S.schools.length){toast('Ajoute d’abord au moins une école et un animateur validé.');return}
@@ -463,10 +462,10 @@ newDoc(){openForm('Ajouter un document',[{k:'titre',l:'Titre',req:1},{k:'cat',l:
   const r=await q(sb.from('documents').insert(d).select().single(),'Ajout');S.docs.push(r);S.docs.sort((a,b)=>a.titre.localeCompare(b.titre));toast('Document ajouté')})},
 async openDoc(id){const d=S.docs.find(x=>x.id===id);const w=window.open('','_blank');const{data,error}=await sb.storage.from('documents').createSignedUrl(d.storage_path,600);if(error){w?.close();return fail(error,'Ouverture')}if(w)w.location=data.signedUrl;else location.href=data.signedUrl},
 async delDoc(id,b){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer';return}const d=S.docs.find(x=>x.id===id);if(d.storage_path)await sb.storage.from('documents').remove([d.storage_path]);await q(sb.from('documents').delete().eq('id',id),'Suppression');S.docs=S.docs.filter(x=>x.id!==id);render();toast('Document supprimé')},
-csv(){const m0=month+'-01';const rows=[['Animateur','Date','Ecole','Debut','Fin','Statut','Controle','Heures','Taux','Montant']];
-  for(const s of shifts().filter(s=>s.date.startsWith(month)).sort(byTime)){const a=anim(s.animator_id),h=s.status==='present'?mins(s.debut,s.fin)/60:0,t=Number(a?.taux)||0;rows.push([fullName(a),s.date,school(s.school_id)?.nom||'',t5(s.debut),t5(s.fin),s.status==='present'?'present':s.status==='absent'?'absent':'en attente',s.controle?'oui':'non',h.toFixed(2).replace('.',','),String(t).replace('.',','),(h*t).toFixed(2).replace('.',',')])}
+csv(){const rows=[['Animateur','Date','Ecole','Debut','Fin','Statut','Arrivee','Controle','Heures validees']];
+  for(const s of shifts().filter(s=>s.date.startsWith(month)).sort((x,y)=>fullName(anim(x.animator_id)).localeCompare(fullName(anim(y.animator_id)))||byTime(x,y))){const a=anim(s.animator_id),h=s.status==='present'?mins(s.debut,s.fin)/60:0;rows.push([fullName(a),s.date,school(s.school_id)?.nom||'',t5(s.debut),t5(s.fin),s.status==='present'?'present':s.status==='absent'?'absent':'en attente',s.arrived_at?hm(s.arrived_at):'',s.controle?'oui':'non',h.toFixed(2).replace('.',',')])}
   const blob=new Blob(['﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='paie-inter-anim-'+month+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='heures-inter-anim-'+month+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act]){e.preventDefault();Promise.resolve(ACT[b.dataset.act](b.dataset.id,b)).catch(()=>{})}});
 main.addEventListener('change',e=>{if(e.target.id==='dayPick'&&e.target.value){dayDir=e.target.value;e.target.blur();render()}if(e.target.id==='monthPick'&&e.target.value){month=e.target.value;e.target.blur();render()}});
