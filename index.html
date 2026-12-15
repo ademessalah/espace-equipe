@@ -216,7 +216,7 @@ async function loadAll(){
   const t=today(),jobs=[q(sb.from('schools').select('*').order('nom')),q(sb.from('tutos').select('*').order('ordre')),q(sb.from('astreinte').select('*').eq('id',1).maybeSingle())];
   if(isDir||isResp)jobs.push(q(sb.from('profiles').select('*').order('prenom')));if(isDir)jobs.push(q(sb.from('documents').select('*').order('titre')));
   const[sc,tu,as,pr,dc]=await Promise.all(jobs);
-  S.schools=sc;S.tutos=tu;S.astreinte=as;if(isDir){S.profiles=pr;S.docs=dc}
+  S.schools=sc;S.tutos=tu;S.astreinte=as;if(isDir||isResp)S.profiles=pr;if(isDir)S.docs=dc;
   S.range=[null,null];S.shifts.clear();await loadShifts(addDays(t,-62),addDays(t,isDir?180:365));
 }
 function live(){
