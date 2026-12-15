@@ -244,9 +244,8 @@ animateur:[['jour','Aujourd’hui'],['planning','Mon planning'],['ecoles','Mes �
 function drawNav(){
   const t=TABS[isResp?'responsable':view];if(!t.some(x=>x[0]===tab))tab='jour';
   nav.innerHTML=t.map(([k,l])=>`<button data-tab="${k}" ${k===tab?'aria-current="page"':''}>${l}${k==='equipe'&&isDir&&waiting().length?` <span class="badge or">${waiting().length}</span>`:''}</button>`).join('');
-  roleEl.innerHTML=isDir?`<select id="viewSel" aria-label="Changer de vue" style="min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;padding:0 8px"><option value="directeur" ${view==='directeur'?'selected':''}>Vue directeur</option><option value="animateur" ${view==='animateur'?'selected':''}>Vue animateur</option></select>`+(view==='animateur'?`<select id="prevSel" aria-label="Animateur affiché" style="min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;padding:0 8px"><option value="">Choisir…</option>${animators().map(a=>`<option value="${esc(a.id)}" ${a.id===preview?'selected':''}>${esc(fullName(a))}</option>`).join('')}</select>`:'')
-    :`<span class="pill">${isResp?'Directeur périscolaire':esc(S.me.prenom||'Animateur')}</span>`;
-  sub.textContent=isDir?(view==='directeur'?'Compte directeur':'Aperçu animateur'):isResp?'Mes écoles : '+(S.me.school_ids||[]).length:'Espace animateur';
+  roleEl.innerHTML=`<span class="pill">${isDir?'Directeur':isResp?'Directeur périscolaire':'Animateur'}</span>`;
+  sub.textContent=isDir?'Compte directeur':isResp?'Mes écoles : '+(S.me.school_ids||[]).length:'Espace animateur';
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render();scrollTo(0,0)}});
 roleEl.addEventListener('change',e=>{if(e.target.id==='viewSel'){view=e.target.value;tab='jour';render()}if(e.target.id==='prevSel'){preview=e.target.value;render()}});
